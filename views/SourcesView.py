@@ -1,8 +1,10 @@
-from views.BaseView import BaseView
-from flask import session, request
-from models.Source import Source
-from models.User import User
 import json
+
+from flask import redirect, request, url_for
+
+from models.Source import Source
+from modules.Login import get_current_user, owned_by
+from views.BaseView import BaseView
 
 
 class SourcesView(BaseView):
@@ -10,24 +12,14 @@ class SourcesView(BaseView):
         super().__init__(template_name, title)
 
     def get(self, **kwargs):
-        sources = Source.get({"user.username": session["user"]["username"],
-                              "user.password": session["user"]["password"]})
-        kwargs.__setitem__("sources", sources)
-        kwargs.__setitem__("user", session["user"])
-        return super().get(**kwargs)
+        user = get_current_user()
+        if user is None:
+            return redirect(url_for("index"))
+        return super().get(sources=Source.get(owned_by(user)), user=user, **kwargs)
 
     def post(self, **kwargs):
-        status = True
-        user = User.get({"username": session["user"]["username"],
-                         "password": session["user"]["password"]})[0]
-        try:
-            count = 1
-            while True:
-                obj = f"source-input{count}"
-                new_source = Source(request.form[obj], user)
-                status = new_source.save()
-                if not status:
-                    return json.dumps({"result": status})
-                count += 1
-        except KeyError:
-            return json.dumps({"result": status})
+        user = get_current_user()
+        if user is None:
+            return json.dumps({"result": False})
+        urls = [value.strip() for name, value in request.form.items() if name.startswith("source-input")]
+        return json.dumps({"result": all([Source(url, user).save() for url in urls if url])})

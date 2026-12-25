@@ -1,7 +1,8 @@
-from views.BaseView import BaseView
-from flask import session
+from flask import redirect, url_for
+
 from models.Article import Article
-from models.User import User
+from modules.Login import get_current_user, owned_by
+from views.BaseView import BaseView
 
 
 class HistoryView(BaseView):
@@ -9,13 +10,7 @@ class HistoryView(BaseView):
         super().__init__(template_name, title)
 
     def get(self, **kwargs):
-        articles = Article.get(
-            {
-                "user.username": session["user"]["username"],
-                "user.password": session["user"]["password"]
-            })
-        user = User.get({"username": session["user"]["username"],
-                         "password": session["user"]["password"]})[0]
-        kwargs.__setitem__("articles", articles)
-        kwargs.__setitem__("user", user)
-        return super().get(**kwargs)
+        user = get_current_user()
+        if user is None:
+            return redirect(url_for("index"))
+        return super().get(articles=Article.get(owned_by(user)), user=user, **kwargs)

@@ -1,7 +1,12 @@
+import os
+
 from pymongo import MongoClient
 
 
 class DBController:
+    # MongoClient is a thread-safe connection pool meant to be shared by the whole process.
+    __clients = {}
+
     def __init__(self, host="localhost", dbname="test", dbuser="", password="", port=27017, uri=None):
         self.__host = host
         self.__dbname = dbname
@@ -11,34 +16,39 @@ class DBController:
         self.__uri = uri
         self.__client = None
 
+    @classmethod
+    def from_environment(cls):
+        """Connect using MONGODB_URI and DATABASE, falling back to the local "test" database."""
+        db_controller = cls(uri=os.environ.get("MONGODB_URI"), dbname=os.environ.get("DATABASE") or "test")
+        db_controller.connect()
+        return db_controller
+
     def connect(self):
-        if self.__uri is None:
-            self.__client = MongoClient(host=self.__host, port=self.__port)
-        else:
-            self.__client = MongoClient(self.__uri)
+        key = self.__uri or (self.__host, self.__port)
+        if key not in self.__clients:
+            if self.__uri is None:
+                self.__clients[key] = MongoClient(host=self.__host, port=self.__port)
+            else:
+                self.__clients[key] = MongoClient(self.__uri)
+        self.__client = self.__clients[key]
 
     def select(self, collection, params=None):
-        if params is None:
-            params = {}
         db = self.get_database()
         collection = db[collection]
-        if params.__len__() == 0:
-            return collection.find()
-        elif params.__len__() == 1:
-            return collection.find_one(params, projection={"_id": False})
-        else:
-            return collection.find(params, projection={"_id": False})
+        return collection.find(params or {}, projection={"_id": False})
 
     def as_array(self, collection, params=None):
-        result = []
-        for document in self.select(collection, params):
-            result.append(document)
-        return result
+        return list(self.select(collection, params))
 
     def insert(self, collection, document):
         db = self.get_database()
         collection = db[collection]
         return collection.insert_one(document)
+
+    def update(self, collection, params, changes):
+        db = self.get_database()
+        collection = db[collection]
+        return collection.update_many(params, changes)
 
     def delete(self, collection, params):
         db = self.get_database()

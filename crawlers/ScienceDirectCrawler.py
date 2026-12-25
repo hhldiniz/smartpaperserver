@@ -17,16 +17,9 @@ class ScienceDirectCrawler(Crawler):
                          "&page={{page}}"
                          "&origin=home"
                          "&zone=qSearch")
-        self.reset_target()
-
-    def set_main_key(self, new_key):
-        self.set_target(self.get_target().replace("{{main_key}}", new_key))
 
     def set_authors(self, new_authors):
-        self.set_target(self.get_target().replace("{{authors}}", new_authors))
+        self._fill_placeholder("authors", new_authors)
 
     def set_publisher(self, new_publisher):
-        self.set_target(self.get_target().replace("{{publisher}}", new_publisher))
-
-    def reset_target(self):
-        self.set_target(self.get_original_target())
+        self._fill_placeholder("publisher", new_publisher)

@@ -12,19 +12,11 @@ class RankingPreprocessor:
                 {"name": self.__clean_article_result(article[0].find_all(self.__tags["html_tag"],
                                                                          attrs=self.__tags["article_names"])),
                  "content": ""})
-            print(self.__get_article_link(article[0]))
         return self.__prepared_ranking
 
     @staticmethod
     def __clean_article_result(article_result):
         prepared_article = []
         for article in article_result:
-            prepared_article.append(article.get_text())
+            prepared_article.append(" ".join(article.get_text().split()))
         return prepared_article
-
-    def __get_article_link(self, article):
-        print(self.__tags["article_link"])
-        if type(self.__tags["article_link"]) == str:
-            return article.find_all(self.__tags["article_link"])
-        else:
-            return ""

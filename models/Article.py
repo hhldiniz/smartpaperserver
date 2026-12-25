@@ -1,4 +1,3 @@
-import os
 from datetime import datetime
 
 from utils.DBController import DBController
@@ -43,12 +42,7 @@ class Article:
         return self.__user
 
     def save(self):
-        if os.environ.get("MONGODB_URI") is None:
-            db_controller = DBController()
-        else:
-            db_controller = DBController(uri=os.environ.get("MONGODB_URI"))
-            db_controller.set_dbname(os.environ.get("DATABASE"))
-        db_controller.connect()
+        db_controller = DBController.from_environment()
         self.set_date(datetime.now().timestamp())
         insert_result = db_controller.insert("articles",
                                              {
@@ -62,6 +56,5 @@ class Article:
 
     @staticmethod
     def get(select_filter):
-        db_controller = DBController()
-        db_controller.connect()
+        db_controller = DBController.from_environment()
         return db_controller.as_array("articles", select_filter)
