@@ -15,7 +15,7 @@ SECRET_KEY=change-me gunicorn smartpaperserver:app
 | Variable | Description |
 | --- | --- |
 | `SECRET_KEY` | Signs the session cookies. Set it in production to a long random value, for example the output of `python -c "import secrets; print(secrets.token_hex(32))"`. Without it a random key is used: users are logged out on every restart, and logins do not work with more than one worker. |
-| `OPENALEX_API_KEY` | OpenAlex API key, free at <https://openalex.org/settings/api-key>. Without it OpenAlex allows only a small number of searches per day. |
+| `OPENALEX_API_KEY` | OpenAlex API key, free at <https://openalex.org/settings/api-key>. Set it in production: without it OpenAlex allows few searches per day and refuses some of them (HTTP 429) when it is under load. |
 | `MONGODB_URI` | MongoDB connection string. Defaults to `localhost:27017`. |
 | `DATABASE` | Database name. Defaults to `test`. |
 
@@ -30,5 +30,5 @@ python -m unittest discover -t . -s tests -p "*Tests.py"
 
 ## Search errors
 
-When OpenAlex cannot be reached or refuses the request (for example, when the daily limit is reached), the reason is
+When OpenAlex cannot be reached or refuses the request (for example, because of its rate limits), the reason is
 logged and the search responds with HTTP 502.

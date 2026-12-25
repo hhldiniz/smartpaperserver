@@ -16,12 +16,12 @@ class OpenAlexClient:
     RESULTS_PER_SEARCH = 25
     TIMEOUT_SECONDS = 15
 
-    def search_titles(self, key):
-        """Return the titles of the articles that match the key, the most relevant first."""
-        response = self._get({"search": key, "filter": "type:article", "select": "display_name",
-                              "per_page": self.RESULTS_PER_SEARCH})
-        titles = [self.__clean_title(work["display_name"] or "") for work in response["results"]]
-        return [title for title in titles if title]
+    def search(self, key):
+        """Return the title, link, authors and year of the matching articles, the most relevant first."""
+        response = self._get({"search": key, "filter": "type:article", "per_page": self.RESULTS_PER_SEARCH,
+                              "select": "id,display_name,doi,primary_location,authorships,publication_year"})
+        articles = [self.__to_article(work) for work in response["results"]]
+        return [article for article in articles if article["title"]]
 
     def _get(self, params):
         request = Request(f"{self.URL}?{urlencode(params)}")
@@ -33,6 +33,18 @@ class OpenAlexClient:
         context.load_verify_locations(certifi.where())
         with urlopen(request, context=context, timeout=self.TIMEOUT_SECONDS) as response:
             return json.load(response)
+
+    @classmethod
+    def __to_article(cls, work):
+        link = work["doi"] or (work["primary_location"] or {}).get("landing_page_url") or work["id"]
+        authors = [authorship["author"]["display_name"] for authorship in work["authorships"]]
+        return {
+            "title": cls.__clean_title(work["display_name"] or ""),
+            # Links come from third parties: anything else, such as "javascript:", is not safe to open.
+            "link": link if link.startswith(("http://", "https://")) else work["id"],
+            "authors": [author for author in authors if author],
+            "year": work["publication_year"]
+        }
 
     @staticmethod
     def __clean_title(title):

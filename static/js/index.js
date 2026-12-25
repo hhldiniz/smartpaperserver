@@ -1,3 +1,18 @@
+const MAX_AUTHORS = 3;
+
+function createResultItem(article)
+{
+    let authors = article["authors"].slice(0, MAX_AUTHORS).join(", ");
+    if(article["authors"].length > MAX_AUTHORS)
+        authors += " et al.";
+    let details = [authors, article["year"]].filter(Boolean).join(" · ");
+    // text() and attr() escape the values, which come from third parties.
+    return $("<li class=\"collection-item\">").append(
+        $("<a target=\"_blank\" rel=\"noopener noreferrer\">").attr("href", article["link"]).text(article["name"].join(" ")),
+        $("<div class=\"grey-text text-darken-1\">").text(details)
+    );
+}
+
 $(document).ready(function () {
     $(".modal").modal();
     let resultCollection = $(".result_collection_container");
@@ -23,12 +38,10 @@ $(document).ready(function () {
             success: data=>{
                 data = JSON.parse(data);
                 $(".result_collection .collection-item").remove();
-                // One list of articles per source, each article with a list of names.
-                let names = data.flat().flatMap(article=>article["name"]);
-                if(names.length === 0)
-                    names.push("Nenhum resultado encontrado");
-                for(let name of names)
-                    $("<li class=\"collection-item\">").text(name).appendTo(".result_collection");
+                let items = data.flat().map(createResultItem);
+                if(items.length === 0)
+                    items.push($("<li class=\"collection-item\">").text("Nenhum resultado encontrado"));
+                $(".result_collection").append(items);
                 resultCollection.show();
                 searchForm.hide();
                 backToSearch.show();

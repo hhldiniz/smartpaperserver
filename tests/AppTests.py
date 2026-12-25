@@ -14,10 +14,17 @@ from utils.DBController import DBController
 
 enable_gridfs_integration()
 
-OPENALEX_RESPONSE = {"results": [{"display_name": "Avaliação de <i>modelos</i>  &amp; dados"},
-                                 {"display_name": None},
-                                 {"display_name": "Se p < 0.05 e q > 3"},
-                                 {"display_name": "A framework"}]}
+
+def create_work(title, **changes):
+    return {"id": "https://openalex.org/W1", "display_name": title, "doi": "https://doi.org/10.1/a",
+            "primary_location": {"landing_page_url": "https://revista/a"}, "publication_year": 2020,
+            "authorships": [{"author": {"display_name": "Ana"}}, {"author": {"display_name": "Bia"}}], **changes}
+
+
+OPENALEX_RESPONSE = {"results": [create_work("Avaliação de <i>modelos</i>  &amp; dados"),
+                                 create_work(None),
+                                 create_work("Se p < 0.05 e q > 3"),
+                                 create_work("A framework")]}
 
 
 class AppTestCase(unittest.TestCase):
@@ -114,6 +121,22 @@ class SearchTest(AppTestCase):
         articles, = json.loads(self.search().data)
         self.assertEqual([["A framework"], ["Avaliação de modelos & dados"], ["Se p < 0.05 e q > 3"]],
                          [article["name"] for article in articles])
+
+    def test_article_details(self):
+        article = json.loads(self.search().data)[0][0]
+        self.assertEqual({"name": ["A framework"], "content": "", "link": "https://doi.org/10.1/a",
+                          "authors": ["Ana", "Bia"], "year": 2020}, article)
+
+    def test_missing_details_and_link_fallbacks(self):
+        works = [create_work("Sem DOI", doi=None),
+                 create_work("Sem página", doi=None, primary_location=None),
+                 create_work("Link inseguro", doi=None, primary_location={"landing_page_url": "javascript:alert(1)"}),
+                 create_work("Incompleto", authorships=[{"author": {"display_name": None}}], publication_year=None)]
+        self.urlopen.side_effect = lambda *args, **kwargs: io.BytesIO(json.dumps({"results": works}).encode())
+        articles, = json.loads(self.search().data)
+        self.assertEqual(["https://revista/a", "https://openalex.org/W1", "https://openalex.org/W1",
+                          "https://doi.org/10.1/a"], [article["link"] for article in articles])
+        self.assertEqual(([], None), (articles[3]["authors"], articles[3]["year"]))
 
     def test_request(self):
         with patch.dict("os.environ", {"OPENALEX_API_KEY": "chave"}):

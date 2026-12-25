@@ -48,15 +48,16 @@ class IndexView(BaseView):
                       "Database": ["database"]
                   })
         try:
-            titles = OpenAlexClient().search_titles(key) if key.strip() else []
+            articles = OpenAlexClient().search(key) if key.strip() else []
         except (OSError, HTTPException, ValueError) as error:
             logger.warning("OpenAlex search failed: %s", error)
             return None
-        ranked_titles = [title for title, _ in bow.count(titles)]
+        ranked_articles = [article for article, _ in bow.count(articles, get_text=lambda article: article["title"])]
         if user is not None:
-            Article(key, OpenAlexClient.URL, ranked_titles, user).save()
+            Article(key, OpenAlexClient.URL, [article["title"] for article in ranked_articles], user).save()
         # The client expects one list of articles per source, each article with a list of names.
-        return [[{"name": [title], "content": ""} for title in ranked_titles]]
+        return [[{"name": [article["title"]], "content": "", "link": article["link"],
+                  "authors": article["authors"], "year": article["year"]} for article in ranked_articles]]
 
     def post(self, **context):
         if request.form.get("hidden") == "login":

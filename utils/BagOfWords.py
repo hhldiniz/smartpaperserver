@@ -35,11 +35,12 @@ class Bow(CountMethod):
     def get_bow(self):
         return self.__bow
 
-    def count(self, result_set):
+    def count(self, result_set, get_text=str):
+        """Rank the results by how many words appear in the text that get_text returns for each one."""
         self.get_words()
         word_count_set = []
         for result in result_set:
-            text = str(result)
+            text = get_text(result)
             word_sum = 0
             for word in self.__bow:
                 if any(term in text for term in [word, *self.__synonyms.get(word, [])]):
