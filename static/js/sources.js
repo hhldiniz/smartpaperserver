@@ -4,8 +4,8 @@ $(document).ready(()=>{
     $("#add_source_btn").click(()=>{
         source_count+=1;
         $("#sources_form").append(" <div class=\"col s8\">\n" +
-            "<input type=\"url\" id=\"source-input\""+source_count+" class=\"input-field source-input\">\n" +
-            "<label for=\"source-input\""+source_count+">Fonte de dados</label>\n" +
+            "<input type=\"url\" id=\"source-input"+source_count+"\" class=\"input-field source-input\">\n" +
+            "<label for=\"source-input"+source_count+"\">Fonte de dados</label>\n" +
             "</div>");
     });
     $("#save_sources").click(()=>{
@@ -24,7 +24,7 @@ $(document).ready(()=>{
                 if(data["result"])
                 {
                     M.toast({html: "Cadastro realizado"});
-                    setInterval(()=>{
+                    setTimeout(()=>{
                         window.location.reload();
                     }, 1000);
                 }

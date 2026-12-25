@@ -11,25 +11,31 @@ $(document).ready(function () {
     resultCollection.hide();
     searchForm.show();
     $("#submit_search").click(()=> {
+        searchForm.trigger("submit");
+    });
+    // Also covers the Enter key, which would otherwise navigate to the raw JSON response.
+    searchForm.on("submit", event=>{
+        event.preventDefault();
         $.ajax({
             url: "/",
             method: "POST",
             data: {"key": $("#key").val(), "hidden": $("#search_hidden").val()},
             success: data=>{
                 data = JSON.parse(data);
-                $(".collection-item").remove();
-                console.log(typeof(data[1][0]["name"]));
-                for(let obj in data[1][0]["name"])
-                {
-                    if(data[1][0]["name"].hasOwnProperty(obj))
-                        $(".result_collection").append(`<li class="collection-item">${data[1][0]["name"][obj]}</li>`);
-                }
+                $(".result_collection .collection-item").remove();
+                // One list of articles per source, each article with a list of names.
+                let names = data.flat().flatMap(article=>article["name"]);
+                if(names.length === 0)
+                    names.push("Nenhum resultado encontrado");
+                for(let name of names)
+                    $("<li class=\"collection-item\">").text(name).appendTo(".result_collection");
                 resultCollection.show();
                 searchForm.hide();
                 backToSearch.show();
             },
             error: err=>{
-                console.error(err)
+                console.error(err);
+                M.toast({html: "Não foi possível realizar a busca"});
             }
         });
     });
@@ -47,8 +53,10 @@ $(document).ready(function () {
             url: "/authenticate",
             success: data=>{
                 data = JSON.parse(data);
-                if(data["result"])
+                if(data[0]["result"])
                     window.location.reload();
+                else
+                    M.toast({html: "Usuário ou senha inválidos"});
             },
             error: err=>{
                 console.log(err);

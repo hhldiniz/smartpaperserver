@@ -1,0 +1,5 @@
+# Dependencies of the test suite and of utils/Miner.py, which the web app does not use yet.
+-r requirements.txt
+mongomock==4.3.0
+numpy==2.5.5
+scikit-learn==1.10.0

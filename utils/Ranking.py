@@ -17,10 +17,5 @@ class Ranking:
 
     @staticmethod
     def __sort_rank(ranking):
-        for i in range(0, len(ranking), 1):
-            for j in range(i+1, len(ranking), 1):
-                if ranking[i][1] < ranking[j][1]:
-                    aux = ranking[i]
-                    ranking[i] = ranking[j]
-                    ranking[j] = aux
-        return ranking
+        # sorted() is stable, so ties keep the relevance order given by the source.
+        return sorted(ranking, key=lambda item: item[1], reverse=True)

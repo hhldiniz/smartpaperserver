@@ -1,4 +1,4 @@
-import os
+from werkzeug.security import generate_password_hash
 
 from utils.DBController import DBController
 from utils.HandlePhotoUpload import HandlePhotoUpload
@@ -46,57 +46,35 @@ class User:
     def get_photo(self):
         return self.__photo
 
-    def __get_photo_stream(self):
-        if os.environ.get("MONGODB_URI") is None:
-            db_controller = DBController()
-        else:
-            db_controller = DBController(uri=os.environ.get("MONGODB_URI"))
-            db_controller.set_dbname(os.environ.get("DATABASE"))
-        db_controller.connect()
-        handle = HandlePhotoUpload(db_controller.get_database())
-        file_id = self.get(
-            {
-                "username": self.get_username(),
-                "password": self.get_password()
-            })[0]["photo"]
-        return handle.write_on_file(file_id)
+    def to_public_dict(self):
+        """Data that is safe to keep in the session and in other documents (no password)."""
+        return {"username": self.__username, "name": self.__name, "email": self.__email}
 
-    def get_user_photo(self, send_from_directory):
-        return send_from_directory(f"./files", self.__get_photo_stream())
+    def read_photo(self):
+        """Return the bytes of the saved photo, or None if the user has no photo."""
+        documents = self.get({"username": self.__username, "email": self.__email})
+        file_id = documents[0].get("photo") if documents else None
+        if file_id is None:
+            return None
+        return HandlePhotoUpload(DBController.from_environment().get_database()).read(file_id)
 
-    def __save_photo(self):
-        if os.environ.get("MONGODB_URI") is None:
-            db_controller = DBController()
-        else:
-            db_controller = DBController(uri=os.environ.get("MONGODB_URI"))
-            db_controller.set_dbname(os.environ.get("DATABASE"))
-        db_controller.connect()
-        handle = HandlePhotoUpload(db_controller.get_database())
-        return handle.put(self.get_photo())
+    def __save_photo(self, db_controller):
+        if not self.__photo:
+            return None
+        return HandlePhotoUpload(db_controller.get_database()).put(self.__photo)
 
     def save(self):
-        if os.environ.get("MONGODB_URI") is None:
-            db_controller = DBController()
-        else:
-            db_controller = DBController(uri=os.environ.get("MONGODB_URI"))
-            db_controller.set_dbname(os.environ.get("DATABASE"))
-        db_controller.connect()
+        db_controller = DBController.from_environment()
         insert_result = db_controller.insert("users",
                                              {
                                                  "name": self.__name,
                                                  "username": self.__username,
-                                                 "password": self.__password,
+                                                 "password": generate_password_hash(self.__password),
                                                  "email": self.__email,
-                                                 "photo": self.__save_photo()
+                                                 "photo": self.__save_photo(db_controller)
                                              })
         return insert_result.inserted_id is not None
 
     @staticmethod
     def get(select_filter):
-        if os.environ.get("MONGODB_URI") is None:
-            db_controller = DBController()
-        else:
-            db_controller = DBController(uri=os.environ.get("MONGODB_URI"))
-            db_controller.set_dbname(os.environ.get("DATABASE"))
-        db_controller.connect()
-        return db_controller.as_array("users", select_filter)
+        return DBController.from_environment().as_array("users", select_filter)

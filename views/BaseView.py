@@ -16,16 +16,15 @@ class BaseView(View, ABC):
         self.__title = title
 
     def dispatch_request(self):
-        if request.method == "GET":
-            return self.get(title=self.__title)
-        elif request.method == "POST":
+        if request.method == "POST":
             return self.post(title=self.__title)
+        return self.get(title=self.__title)
 
     def get(self, **kwargs):
         return render_template(self.__template_name, **kwargs)
 
     def post(self, **kwargs):
-        return render_template(self.__template_name, **kwargs)
+        return self.get(**kwargs)
 
     @staticmethod
     def get_post_data(property_name):

@@ -1,6 +1,6 @@
 import json
 
-from werkzeug.datastructures import FileStorage
+from flask import request
 
 from models.User import User
 from views.BaseView import BaseView
@@ -15,12 +15,8 @@ class SignupView(BaseView):
         email = self.get_post_data("email")
         username = self.get_post_data("username")
         password = self.get_post_data("password")
-        try:
-            photo = self.get_post_data("photo")
-            if type(photo) == str:
-                photo = FileStorage(open("./files/blank-profile-picture-973460_640.png", "rb"))
-        except KeyError:
-            photo = FileStorage(open("./files/blank-profile-picture-973460_640.png", "rb"))
+        photo = request.files.get("photo")
+        if not username or not password or User.get({"username": username}):
+            return json.dumps([{"result": False}])
         user = User(name, email, username, password, photo)
         return json.dumps([{"result": user.save()}])
-

@@ -1,33 +1,44 @@
 import unittest
+from unittest.mock import patch
+
+import mongomock
 
 from models.tests.TestUser import TestUser
+from modules.Login import Login
 
 
-class ClientRegister(unittest.TestCase):
+class ClientTestCase(unittest.TestCase):
 
     def setUp(self):
+        for patcher in (patch("utils.DBController.MongoClient", return_value=mongomock.MongoClient()),
+                        patch.dict("os.environ", {"MONGODB_URI": f"mongodb://{self.id()}", "DATABASE": "test"})):
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+
+class ClientRegister(ClientTestCase):
+
+    def setUp(self):
+        super().setUp()
         self.__test_user = TestUser()
 
     def test_register(self):
-        self.assertEqual(self.__test_user.save(), True, "Register Test passed!")
+        self.assertEqual(self.__test_user.save(), True)
 
     def tearDown(self):
         self.__test_user.suicide()
 
 
-class ClientLogin(unittest.TestCase):
+class ClientLogin(ClientTestCase):
 
     def setUp(self):
+        super().setUp()
         self.__test_user = TestUser()
         self.__test_user.save()
 
     def test_login(self):
-        from utils.DBController import DBController
-        db_controller = DBController()
-        db_controller.connect()
-        result = db_controller.select("users", {"username": self.__test_user.get_username(),
-                                                "password": self.__test_user.get_password()})
-        self.assertTrue(result is not None, "Login test passed!")
+        user = Login(self.__test_user).login()
+        self.assertEqual(self.__test_user.get_name(), user.get_name())
 
     def tearDown(self):
         self.__test_user.suicide()
