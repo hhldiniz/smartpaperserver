@@ -1,32 +1,23 @@
 import io
 import json
+import os
 import unittest
 from unittest.mock import patch
 from urllib.error import URLError
+from urllib.parse import parse_qs, urlsplit
 
 import mongomock
 from mongomock.gridfs import enable_gridfs_integration
 
-from crawlers.Crawler import Crawler
-from crawlers.ScieloCrawler import ScieloCrawler
-from crawlers.ScienceDirectCrawler import ScienceDirectCrawler
 from smartpaperserver import app
 from utils.DBController import DBController
 
 enable_gridfs_integration()
 
-SCIELO_HTML = """
-<div class="results">
-  <div class="item"><div class="line"><a href="https://scielo/1"><strong class="title">Avaliação de
-    <em>software</em></strong></a></div></div>
-  <div class="item"><div class="line"><a href="https://scielo/2"><strong class="title">Outro &lt;b&gt;</strong></a></div></div>
-</div>"""
-SCIENCE_DIRECT_HTML = """
-<div class="result-item-content"><a class="result-list-title-link" href="/1">A framework</a></div>"""
-
-
-def fake_request(crawler):
-    return SCIELO_HTML if isinstance(crawler, ScieloCrawler) else SCIENCE_DIRECT_HTML
+OPENALEX_RESPONSE = {"results": [{"display_name": "Avaliação de <i>modelos</i>  &amp; dados"},
+                                 {"display_name": None},
+                                 {"display_name": "Se p < 0.05 e q > 3"},
+                                 {"display_name": "A framework"}]}
 
 
 class AppTestCase(unittest.TestCase):
@@ -34,13 +25,13 @@ class AppTestCase(unittest.TestCase):
 
     def setUp(self):
         self.mongo = mongomock.MongoClient()
-        self.request_mock = None
         for patcher in (patch("utils.DBController.MongoClient", return_value=self.mongo),
                         patch.dict("os.environ", {"MONGODB_URI": f"mongodb://{self.id()}", "DATABASE": "test"})):
             patcher.start()
             self.addCleanup(patcher.stop)
-        patcher = patch.object(Crawler, "send_request", autospec=True, side_effect=fake_request)
-        self.request_mock = patcher.start()
+        patcher = patch("clients.OpenAlexClient.urlopen",
+                        side_effect=lambda *args, **kwargs: io.BytesIO(json.dumps(OPENALEX_RESPONSE).encode()))
+        self.urlopen = patcher.start()
         self.addCleanup(patcher.stop)
         app.testing = True
         self.client = app.test_client()
@@ -119,35 +110,34 @@ class AccountTest(AppTestCase):
 
 
 class SearchTest(AppTestCase):
-    def test_search_returns_one_list_per_source(self):
-        science_direct, scielo = json.loads(self.search().data)
-        self.assertEqual(["A framework"], science_direct[0]["name"])
-        self.assertEqual(["Avaliação de software", "Outro <b>"],
-                         [name for article in scielo for name in article["name"]])
+    def test_search_returns_clean_ranked_titles(self):
+        articles, = json.loads(self.search().data)
+        self.assertEqual([["A framework"], ["Avaliação de modelos & dados"], ["Se p < 0.05 e q > 3"]],
+                         [article["name"] for article in articles])
 
-    def test_failing_source_does_not_break_the_others(self):
-        def only_scielo(crawler):
-            if isinstance(crawler, ScienceDirectCrawler):
-                raise URLError("blocked")
-            return SCIELO_HTML
-        self.request_mock.side_effect = only_scielo
-        with self.assertLogs("views.IndexView", "WARNING"):
-            response = self.search()
-        self.assertEqual(200, response.status_code)
-        science_direct, scielo = json.loads(response.data)
-        self.assertEqual([], science_direct)
-        self.assertTrue(scielo)
+    def test_request(self):
+        with patch.dict("os.environ", {"OPENALEX_API_KEY": "chave"}):
+            self.search("educação & saúde")
+        request = self.urlopen.call_args.args[0]
+        self.assertEqual(["educação & saúde"], parse_qs(urlsplit(request.full_url).query)["search"])
+        self.assertEqual("Bearer chave", request.get_header("Authorization"))
+        self.assertNotIn("chave", request.full_url)
 
-    def test_search_reports_when_every_source_fails(self):
-        self.request_mock.side_effect = URLError("blocked")
-        with self.assertLogs("views.IndexView", "WARNING"):
-            self.assertEqual(502, self.search().status_code)
+    def test_api_key_is_optional(self):
+        with patch.dict("os.environ"):
+            os.environ.pop("OPENALEX_API_KEY", None)
+            self.search()
+        self.assertFalse(self.urlopen.call_args.args[0].has_header("Authorization"))
 
-    def test_search_key_is_encoded(self):
-        crawler = ScieloCrawler()
-        crawler.set_main_key("educação & saúde")
-        self.assertEqual("https://search.scielo.org/?q=educa%C3%A7%C3%A3o+%26+sa%C3%BAde&where=ORG",
-                         crawler.get_target())
+    def test_blank_key_does_not_make_a_request(self):
+        self.assertEqual([[]], json.loads(self.search("  ").data))
+        self.urlopen.assert_not_called()
+
+    def test_failed_search(self):
+        for failure in (URLError("offline"), lambda *args, **kwargs: io.BytesIO(b"<html>")):
+            self.urlopen.side_effect = failure
+            with self.assertLogs("views.IndexView", "WARNING"):
+                self.assertEqual(502, self.search().status_code)
 
 
 class UserPagesTest(AppTestCase):

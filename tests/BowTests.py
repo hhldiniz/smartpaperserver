@@ -1,8 +1,6 @@
 import tempfile
 import unittest
 
-from bs4 import BeautifulSoup
-
 from exceptions.WrongBowTypeException import WrongBowTypeException
 from utils.BagOfWords import BowTypes, Bow
 
@@ -25,10 +23,6 @@ class CompleteBowTest(unittest.TestCase):
     def test_synonyms_count_once_per_word(self):
         bow = Bow(BowTypes.NONE, {"computer": ["machine"]})
         self.assertEqual([["computer machine", 1], ["machine", 1]], bow.count(["computer machine", "machine"]))
-
-    def test_markup_is_not_counted(self):
-        tag = BeautifulSoup('<p class="palavra">nada</p>', "html5lib").p
-        self.assertEqual([[tag, 0]], self.bow.count([tag]))
 
     def test_file_source(self):
         with tempfile.NamedTemporaryFile("w", encoding="utf-8", suffix=".txt") as file:
