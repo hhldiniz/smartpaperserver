@@ -1,8 +1,6 @@
 import tempfile
 import unittest
 
-from bs4 import BeautifulSoup
-
 from exceptions.WrongBowTypeException import WrongBowTypeException
 from utils.BagOfWords import BowTypes, Bow
 
@@ -26,9 +24,9 @@ class CompleteBowTest(unittest.TestCase):
         bow = Bow(BowTypes.NONE, {"computer": ["machine"]})
         self.assertEqual([["computer machine", 1], ["machine", 1]], bow.count(["computer machine", "machine"]))
 
-    def test_markup_is_not_counted(self):
-        tag = BeautifulSoup('<p class="palavra">nada</p>', "html5lib").p
-        self.assertEqual([[tag, 0]], self.bow.count([tag]))
+    def test_text_of_the_results(self):
+        results = [{"title": "nada", "author": "palavra"}, {"title": "palavra", "author": "nada"}]
+        self.assertEqual([[results[1], 1], [results[0], 0]], self.bow.count(results, lambda result: result["title"]))
 
     def test_file_source(self):
         with tempfile.NamedTemporaryFile("w", encoding="utf-8", suffix=".txt") as file:
